@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deck Planner — deck permit drawings</title>
+<meta name="description" content="Enter a deck design and get City of Winnipeg permit-style blueprint drawings: site plan, overhead plan and side elevation. Estimate copies are watermarked; a final paid copy is clean.">
+<meta name="theme-color" content="#2b3036">
+<meta name="deckplan-version" content="1.4.2">
+<meta name="apple-mobile-web-app-title" content="Deck Planner">
+<meta name="application-name" content="Deck Planner">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="bar">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect x="1" y="1" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 22h22M5 26h22M9 22V12M23 22V12M5 12h22" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 12 16 5l11 7" stroke="#e8590c" stroke-width="2" fill="none"/></svg>
+    <div><strong>Deck Planner<em class="pvbadge" id="pvBadge" hidden>PREVIEW</em></strong><span id="hdrAddr">Permit drawings</span></div>
+  </div>
+  <div class="actions">
+    <button class="ghost" id="btnOpen" title="Open a saved project file">Open</button>
+    <button class="ghost" id="btnSave" title="Download this project as a file">Save</button>
+    <button class="ghost" id="btnPrint" title="Build the PDF and open it to print">Print</button>
+    <button class="primary" id="btnPdf" title="Export a watermarked estimate copy or a clean final copy">Export estimate PDF</button>
+  </div>
+  <input type="file" id="fileOpen" accept=".json,application/json" hidden>
+</header>
+
+<nav class="switch" aria-label="View">
+  <button data-pane="inputs" aria-pressed="true">Inputs</button>
+  <button data-pane="sheets" aria-pressed="false">Drawings</button>
+</nav>
+
+<main class="layout">
+  <form class="inputs" id="form" autocomplete="off" onsubmit="return false">
+    <p class="hint">Deck Planner makes blueprint drawings: 3 sheets for this prototype (site plan, overhead plan, and side elevation). Johnny makes his own takeoff and pricing from the drawings. Lengths accept <code>16'</code>, <code>12'-6"</code>, <code>4.5</code> (feet) or <code>1200mm</code>. Drawings update as you type.</p>
+
+    <details open><summary>Project &amp; title block</summary>
+      <label>Owner<input data-k="project.owner"></label>
+      <label>Civic address<input data-k="project.address"></label>
+      <label>City<input data-k="project.city"></label>
+      <label>Legal description<input data-k="project.legal" placeholder="Lot / Block / Plan"></label>
+      <div class="row2">
+        <label>Drawing date<input type="date" data-k="project.date"></label>
+        <label>Permit / application no.<input data-k="project.permitNo" placeholder="optional"></label>
+      </div>
+      <label>Issue description (rev. 0)<input data-k="project.revisions.0.desc"></label>
+      <div class="row2">
+        <label>Drawn by<input data-k="project.drawnBy"></label>
+        <label>Checked by<input data-k="project.checkedBy" placeholder="optional"></label>
+      </div>
+      <label>Contractor contact line<input data-k="project.contact" placeholder="optional, printed under the name"></label>
+    </details>
+
+
+    <details open><summary>House back wall (blueprint grid)</summary>
+      <div class="row2 rect-only">
+        <label>House width<input data-k="site.houseW" data-len></label>
+        <label>House depth<input data-k="site.houseD" data-len></label>
+      </div>
+      <div id="olEditor" class="oled">
+        <div class="olhead">
+          <p class="note olhint" id="olHint">Double-tap to add a point</p>
+          <div class="olicons">
+            <button type="button" class="olicon" id="olUndo" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+            <button type="button" class="olicon" id="olDelPt" aria-label="Delete selected dot" title="Delete selected dot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg></button>
+            <button type="button" class="olicon danger" id="olClear" aria-label="Clear all dots" title="Clear all dots"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          </div>
+          <button type="button" class="ghost small" id="olExpand">Bigger canvas</button>
+        </div>
+        <div class="olbody">
+          <div class="olcanvas">
+            <svg id="olSvg" viewBox="0 0 340 300" role="img" aria-label="House outline grid"></svg>
+            <div class="olzoom"><button type="button" id="olZoomIn" aria-label="Zoom in">+</button><button type="button" id="olZoomOut" aria-label="Zoom out">−</button><button type="button" id="olFit" aria-label="Recenter and fit the outline" title="Recenter"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+          </div>
+          <div id="olDim" class="oldim" hidden>
+            <span class="oldimtitle" id="olDimTitle">Dot 1</span>
+            <label>X <input id="olDimX" inputmode="none" autocomplete="off" aria-label="X distance from the previous dot"></label>
+            <label>Y <input id="olDimY" inputmode="none" autocomplete="off" aria-label="Y distance from the previous dot"></label>
+          </div>
+          <div id="olKeypad" class="olkp" hidden aria-label="Number keypad">
+            <div class="olkpgrid">
+              <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button><button type="button" data-k="back" aria-label="Backspace">⌫</button>
+              <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button><button type="button" data-k="'" aria-label="feet">'</button>
+              <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button><button type="button" data-k='"' aria-label="inches">"</button>
+              <button type="button" data-k="0">0</button><button type="button" data-k=".">.</button><button type="button" data-k="-">-</button><button type="button" data-k="done" class="kpdone">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <details open><summary>Lot &amp; house (site plan)</summary>
+      <p class="note">Setbacks on the site plan (a = sides, b = rear) are calculated from the lot, the house, and the deck's offset from the house's left corner. Leave a field blank only if you don't know it — it will be marked VERIFY.</p>
+      <label>Street name<input data-k="site.street"></label>
+      <div class="row2">
+        <label>Rear lane<select data-k="site.lane" data-type="bool"><option value="true">Yes</option><option value="false">No</option></select></label>
+        <label>Street side of lot faces (north)<select data-k="site.faces"><option>N</option><option>E</option><option>S</option><option>W</option></select></label>
+      </div>
+      <div class="row2">
+        <label>Lot width (frontage)<input data-k="site.lotW" data-len></label>
+        <label>Lot depth<input data-k="site.lotD" data-len></label>
+      </div>
+      <div class="row2">
+        <label>House to front line<input data-k="site.frontSB" data-len></label>
+        <label>House to left side line<input data-k="site.leftSB" data-len></label>
+      </div>
+      <label>Required side yard from zoning<input data-k="site.sideReq" data-len placeholder="leave blank if unknown (VERIFY)"></label>
+      <div class="row2">
+        <label>Detached garage<select data-k="site.garage.on" data-type="bool"><option value="true">Yes</option><option value="false">No</option></select></label>
+        <label>Overhead power lines<select data-k="site.overhead" data-type="bool"><option value="false">No</option><option value="true">Yes</option></select></label>
+      </div>
+      <div class="row2 garage-only">
+        <label>Garage width<input data-k="site.garage.w" data-len></label>
+        <label>Garage depth<input data-k="site.garage.d" data-len></label>
+        <label>Garage to rear line<input data-k="site.garage.rear" data-len></label>
+        <label>Garage to right line<input data-k="site.garage.right" data-len></label>
+      </div>
+      <label class="overhead-only">Overhead line note<input data-k="site.overheadNote" placeholder="location / clearance (VERIFY)"></label>
+      <label>Where the lot dimensions came from<input data-k="site.dimSource" placeholder="e.g. per survey dated … (VERIFY if blank)"></label>
+    </details>
+
+    <details open><summary>Deck</summary>
+      <label>Type<select data-k="deck.attach"><option value="attached">Attached to house (ledger)</option><option value="free">Freestanding</option></select></label>
+      <div class="row2">
+        <label>Length along house<input data-k="deck.L" data-len></label>
+        <label>Width out from house<input data-k="deck.W" data-len></label>
+      </div>
+      <div class="row2">
+        <label>Deck surface above existing grade<input data-k="deck.H" data-len></label>
+        <label>Offset from house left corner<input data-k="deck.offset" data-len></label>
+      </div>
+      <div class="row2">
+        <label>Customer raises grade<select data-k="deck.raiseGrade" data-type="bool"><option value="false">No</option><option value="true">Yes</option></select></label>
+        <label class="raise-only">Finished grade raise<input data-k="deck.gradeRaise" data-len placeholder="6&quot;"></label>
+      </div>
+      <p class="note" id="gradeNote"></p>
+      <label class="free-only">Gap from house (freestanding)<input data-k="deck.gap" data-len></label>
+      <label>Shape<select data-k="deck.shape" id="inShape"><option value="rect">Rectangle</option><option value="L">L-shape (main deck + wing)</option></select></label>
+      <div class="l-only">
+        <div class="row2">
+          <label>Wing at which end<select data-k="deck.extSide"><option value="right">Right end</option><option value="left">Left end</option></select></label>
+          <label>Wing width (along house)<input data-k="deck.extW" data-len></label>
+        </div>
+        <label>Wing sticks out past the main deck by<input data-k="deck.extD" data-len></label>
+        <p class="note">The wing is framed as its own zone, with its own beams and footings. The joint between the zones gets a doubled, through-bolted rim (VERIFY with the City).</p>
+      </div>
+    </details>
+
+    <details><summary>House wall: doors &amp; windows</summary>
+      <p class="note">Manitoba ITS Guide 06 asks for the doors to the deck and any basement windows under or near it. Measure each one from the deck's left end.</p>
+      <div id="openList" class="openlist"></div>
+      <div class="row2">
+        <button type="button" class="ghost" id="btnAddDoor">+ Door</button>
+        <button type="button" class="ghost" id="btnAddWin">+ Basement window</button>
+      </div>
+    </details>
+
+    <details open><summary>Framing</summary>
+      <div class="row2">
+        <label>Joist size<select data-k="framing.joist"><option>2x6</option><option>2x8</option><option>2x10</option><option>2x12</option></select></label>
+        <label>Joist spacing<select data-k="framing.spacing" data-type="num"><option value="12">12" o.c.</option><option value="16">16" o.c.</option><option value="24">24" o.c.</option></select></label>
+      </div>
+      <div class="row2">
+        <label>Joist direction<select data-k="framing.dir"><option value="perp">Out from house</option><option value="parallel">Parallel to house</option></select></label>
+        <label>Joist cantilever past beam<input data-k="framing.cant" data-len></label>
+      </div>
+      <div class="row2">
+        <label>Beam<select data-k="framing.beam"><option>2-2x8</option><option>3-2x8</option><option>3-2x6</option><option>4-2x6</option><option>2-2x10</option><option>3-2x10</option><option>2-2x12</option><option>3-2x12</option></select></label>
+        <label>Post<select data-k="framing.post"><option>6x6</option><option>4x4</option></select></label>
+      </div>
+      <div class="row2">
+        <label>Max post spacing<input data-k="framing.postMax" data-len></label>
+        <label>Beam overhang past end post<input data-k="framing.beamOH" data-len></label>
+      </div>
+      <p class="note" id="beamNote"></p>
+    </details>
+
+    <details><summary>Footings</summary>
+      <p class="note">Johnny's rule (stricter than the City guide, so it wins): any permit deck over 2'-0" <em>above finished grade</em> uses Gary Taylor helical piles, installed by a certified installer. Pylex piles only when the walking surface is 2'-0" or lower above finished grade (typically no height-based permit). Pile capacity and similar pile notes are listed as info, not as items to verify.</p>
+      <label>Footing type<select data-k="found.type"><option value="screwpile">Screw pile (helical)</option><option value="sonotube">Sonotube concrete pier</option><option value="pad">Surface pad</option></select></label>
+      <div class="row2">
+        <label>Pier diameter<select data-k="found.dia" data-type="num"><option value="8">8"</option><option value="10">10"</option><option value="12">12"</option></select></label>
+        <label>Depth below existing grade<input data-k="found.depth" data-len></label>
+      </div>
+      <label>Pier top above existing grade<input data-k="found.above" data-len></label>
+      <div class="row2 pile-only">
+        <label>Screw pile maker<input data-k="found.pileMaker" placeholder="Gary Taylor or Pylex"></label>
+        <label>Pile model / note<input data-k="found.pileModel"></label>
+      </div>
+      <label class="check"><input type="checkbox" data-k="found.engineered" data-type="check"> Foundation designed by an engineer</label>
+    </details>
+
+    <details><summary>Ledger</summary>
+      <label>Ledger fastener<input data-k="ledger.fastener"></label>
+      <label>Spacing (in, each row)<input type="number" min="4" max="32" step="1" data-k="ledger.spacing" data-type="num"></label>
+      <p class="note">The City deck guide doesn't set ledger fastening. The drawings mark it "verify". Confirm it with the plan examiner.</p>
+    </details>
+
+    <details><summary>Decking &amp; guards</summary>
+      <label>Decking<select data-k="decking.material"><option value="composite">Composite</option><option value="pt">Pressure-treated 5/4x6</option><option value="pt2x6">Pressure-treated 2x6</option><option value="cedar">Cedar</option></select></label>
+      <label>Decking description on drawings<input data-k="decking.name"></label>
+      <div class="row2">
+        <label>Board width (in)<input type="number" step="0.25" data-k="decking.boardW" data-type="num"></label>
+        <label>Gap (in)<input type="number" step="0.0625" data-k="decking.gap" data-type="num"></label>
+      </div>
+      <label>Guard / railing<select data-k="guard.type"><option value="alum">Aluminum system</option><option value="glass">Glass panel system</option><option value="wood">Wood (4x4 posts, 2x2 balusters)</option></select></label>
+      <label class="check"><input type="checkbox" data-k="guard.always" data-type="check"> Add a guard even when not required</label>
+    </details>
+
+    <details><summary>Stairs</summary>
+      <label class="check"><input type="checkbox" data-k="stairs.on" data-type="check"> Deck has stairs</label>
+      <div class="row2">
+        <label>Stair side<select data-k="stairs.side"><option value="front">Front (far from house)</option><option value="left">Left end</option><option value="right">Right end</option></select></label>
+        <label>Offset along that side<input data-k="stairs.offset" data-len></label>
+      </div>
+      <div class="row2">
+        <label>Stair width<input data-k="stairs.width" data-len></label>
+        <label>Tread run (in)<input type="number" step="0.25" data-k="stairs.run" data-type="num"></label>
+      </div>
+      <label class="check"><input type="checkbox" data-k="stairs.landing.on" data-type="check"> Add a landing partway down (straight run)</label>
+      <div class="row2 landing-only">
+        <label>Landing depth<input data-k="stairs.landing.depth" data-len></label>
+        <label>Landing height<select data-k="stairs.landing.frac" data-type="num"><option value="0.5">Halfway down</option><option value="0.33">1/3 of the way down</option><option value="0.67">2/3 of the way down</option></select></label>
+      </div>
+      <p class="note" id="stairNote"></p>
+    </details>
+
+    <details><summary>Notes &amp; paper</summary>
+      <label>Extra note on the framing sheet<textarea rows="3" data-k="project.notes"></textarea></label>
+      <label>Copy type<select data-k="out.copy" id="inCopy">
+        <option value="estimate">Estimate copy (watermarked)</option>
+        <option value="final">Final paid copy (clean)</option>
+      </select></label>
+      <p class="note">Estimate copies have a heavy anti-theft watermark across every sheet (including the title block) and are flattened so the mark cannot be removed. A final paid copy is a clean vector PDF with no watermark. Customers who need a clean set pay Johnny for the final copy.</p>
+      <label>Paper<select data-k="out.paper"><option value="tabloid">11×17 (Tabloid), true scale</option><option value="letter">8.5×11 (Letter), reduced to 64%</option></select></label>
+      <p class="note">Printing: press <b>Print</b> (top right) and in the print dialog set <b>Scale = 100% / Actual size</b> (not "Fit"), paper to match, margins Default. Drawings keep a ¼"+ safe margin so a home printer will not clip them. Letter is a reduced print (scales on the sheet are for 11×17).</p>
+      <button type="button" class="ghost wide danger" id="btnReset">Reset to the sample deck</button>
+    </details>
+  </form>
+
+  <section class="sheets" aria-label="Drawings">
+    <div class="sheetbar">
+      <div class="tabs" id="tabs" role="tablist"></div>
+      <button class="chip" id="chkChip" type="button"></button>
+    </div>
+    <div class="checks" id="checks" hidden></div>
+    <div class="paper" id="paper" tabindex="0" aria-live="polite"></div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+<div id="pdfStage" aria-hidden="true"></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/svg2pdf.umd.min.js"></script>
+<script src="vendor/osifont.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/outline.js"></script>
+<script src="js/svgkit.js"></script>
+<script src="js/watermark.js"></script>
+<script src="js/estimate-mark.js"></script>
+<script src="js/sheets.js"></script>
+<script src="js/sheets2.js"></script>
+<script src="js/sheets3.js"></script>
+<script src="js/defaults.js"></script>
+<script src="js/outline-ui.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
